@@ -8,13 +8,13 @@
 
 ## 프로젝트 개요
 
-|     |     |
-| --- | --- |
-| **기간** | 2026.05 ~ 2026.08 (4개월) |
-| **팀 구성** | 8명 (최종 7명) |
-| **본인 역할** | 팀장 · 클라이언트(적 AI/전투) · 기획 일부 |
-| **엔진 / 언어** | Unreal Engine 5.7 · C++ |
-| **주요 기술** | GAS, Behavior Tree, EQS, Motion Warping, Niagara, CommonUI/UMG, GMRouter, Perforce |
+|             |                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------- |
+| **기간**      | 2026.05 ~ 2026.08 (4개월)                                                            |
+| **팀 구성**    | 8명 (최종 7명)                                                                         |
+| **본인 역할**   | 팀장 · 클라이언트(적 AI/전투) · 기획 일부                                                        |
+| **엔진 / 언어** | Unreal Engine 5.7 · C++                                                            |
+| **주요 기술**   | GAS, Behavior Tree, EQS, Motion Warping, Niagara, CommonUI/UMG, GMRouter, Perforce |
 
 > 팀 프로젝트입니다. 본 레포는 원본 저장소의 포크본이며, 아래 "본인 구현 범위"에 명시한 부분이 직접 작성한 코드입니다.
 
@@ -24,16 +24,16 @@
 
 **[전체 커밋 보기](https://github.com/khs081215/7th-Team5-Final-Project/commits?author=khs081215)**
 
-| 영역  | 주요 파일 |
-| --- | --- |
-| 적 AI (기반 설계 · BT · EQS · 퍼셉션 · GA) | `Source/Karon/Character/Enemy/AKOBaseEnemy.cpp` |
-| 군집 공격 토큰 시스템 | `Source/Karon/Character/Enemy/AKOEnemyCluster.cpp` |
-| 패리·반격 메커니즘 (그로기 · 앞잡기 · Motion Warping) | `Source/Karon/Character/Enemy/` |
-| 정예 에너미 (조건별 패턴 변화) | `Source/Karon/Character/Enemy/` |
-| GMRouter 메시징 플러그인 리팩토링 | `Plugins/GMRouter/Source/` |
-| 전투·드랍 텔레메트리 (SQLite 비동기 기록) | `Source/Karon/Subsystem/` |
-| 튜토리얼 서브시스템 | `Source/Karon/Subsystem/KOTutorialSubsystem.cpp` |
-| 에너미 아이템 드랍 · 드랍 UI | `Source/Karon/Character/Enemy/`, `Source/Karon/UI/` |
+| 영역                                      | 주요 파일                                               |
+| --------------------------------------- | --------------------------------------------------- |
+| 적 AI (기반 설계 · BT · EQS · 퍼셉션 · GA)      | `Source/Karon/Character/Enemy/AKOBaseEnemy.cpp`     |
+| 군집 공격 토큰 시스템                            | `Source/Karon/Character/Enemy/AKOEnemyCluster.cpp`  |
+| 패리·반격 메커니즘 (그로기 · 앞잡기 · Motion Warping) | `Source/Karon/Character/Enemy/`                     |
+| 정예 에너미 (조건별 패턴 변화)                      | `Source/Karon/Character/Enemy/`                     |
+| GMRouter 메시징 플러그인 리팩토링                  | `Plugins/GMRouter/Source/`                          |
+| 전투·드랍 텔레메트리 (SQLite 비동기 기록)             | `Source/Karon/Subsystem/`                           |
+| 튜토리얼 서브시스템                              | `Source/Karon/Subsystem/KOTutorialSubsystem.cpp`    |
+| 에너미 아이템 드랍 · 드랍 UI                      | `Source/Karon/Character/Enemy/`, `Source/Karon/UI/` |
 
 > 그 외: 레벨 디자인(설산 마을 · 플랫포머 맵), 레벨 시퀀스(컷신 · 자막 · 엔딩크레딧), 영어 로컬라이제이션 — 팀장으로서 미할당 작업을 맡아 처리했습니다.
 
@@ -60,16 +60,17 @@
 ### 2. GMRouter 커스텀 메시징 플러그인 리팩토링
 
 **문제**  
-개인적으로 만들어 둔 메시징 플러그인을 팀 프로젝트에 도입. 다만 기존 구조는 구독 해제를 구독자가 직접 호출해야 했고, 해제를 누락한 채 객체가 소멸하면 브로드캐스트 시점에 무효 리스너를 건드려 크래시 위험 존재.
+
+개인적으로 만들어 둔 메시징 플러그인을 팀 프로젝트에 도입. 다만 기존 구조는 구독 해제를 구독자가 직접 호출해야 해서, 해제를 누락하면 끊긴 구독자가 목록에 계속 누적됨. 또 콜백 안에서 구독을 추가·해제하면 순회 중인 목록이 변경·파괴되어 크래시 위험 존재.
 
 **해결**  
-핸들 기반 구독 관리(`FGameplayMessageHandle`, ID로 식별) 도입. GC 완료 콜백으로 소멸된 리스너 정리해 크래시 차단, 브로드캐스트 중 구독 목록 변경에 대비해 스냅샷 순회
+핸들 기반 구독 관리(`FGameplayMessageHandle`, ID로 식별) 도입. GC 완료 콜백으로 소멸된 리스너를 목록에서 정리하고, 브로드캐스트는 구독 목록 스냅샷을 순회하도록 변경.
 
 **설계 판단**  
-기존 구조는 구독 해제를 구독자가 직접 호출해야 했고, 해제를 누락한 채 객체가 소멸하면 브로드캐스트 시점에 무효 리스너를 건드려 크래시 위험이 있었다. 해제 책임이 구독자 쪽에 남아 있는 한 같은 사고가 반복된다고 보고, 구독 시점에 발급한 핸들로 리스너를 식별하고 GC 완료 콜백에서 소멸된 리스너를 시스템이 스스로 정리하도록 전환. 브로드캐스트 도중 구독 상태가 바뀔 수 있어 배열을 직접 순회하는 대신 스냅샷을 떠서 순회하도록 함. 부가로 콘솔 명령 기반 디버그 로깅(`ECVF_Cheat`)을 추가.
+해제 책임이 구독자 쪽에 남아 있는 한 해제 누락은 반복된다고 보고, "잘 해제하도록 유도"하는 대신 해제를 잊어도 시스템이 스스로 정리하는 구조로 전환. 크래시 경로는 해제 누락이 아니라 콜백 중 구독 변경이었기 때문에, 배열을 직접 순회하지 않고 스냅샷을 떠서 순회하도록 분리해 대응. 부가로 콘솔 명령 기반 디버그 로깅(`ECVF_Cheat`)을 추가.
 
 **결과**  
-구독 해제 크래시 위험 제거. 팀 내 전파 후 UI 팀에서 인터페이스로 추상화해 채택, 팀 전체가 GMRouter를 통해 결합 없이 이벤트 통신하는 구조로 정착.
+해제 누락으로 인한 구독자 누적과 콜백 중 구독 변경으로 인한 크래시 경로를 구조적으로 차단. 팀 내 전파 후 UI 팀에서 인터페이스로 추상화해 채택, 팀 전체가 GMRouter를 통해 결합 없이 이벤트 통신하는 구조로 정착.
 
 ---
 
